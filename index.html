@@ -87,6 +87,7 @@
     vertical-align:2px;
   }
   @keyframes rise{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+  @keyframes dockRise{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
 
   .hint{
     position:fixed;z-index:3;left:0;right:0;bottom:calc(96px + env(safe-area-inset-bottom));
@@ -105,7 +106,7 @@
     backdrop-filter:blur(14px) saturate(130%);
     -webkit-backdrop-filter:blur(14px) saturate(130%);
     box-shadow:0 10px 34px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);
-    animation:rise .9s .15s cubic-bezier(.2,.7,.2,1) both;
+    animation:dockRise .9s .15s cubic-bezier(.2,.7,.2,1) both;
   }
   .pill{
     appearance:none;border:0;margin:0;
@@ -113,7 +114,7 @@
     padding:9px 15px;border-radius:999px;
     font-family:var(--ui);font-size:12px;letter-spacing:.08em;
     color:rgba(226,238,243,.78);
-    background:transparent;cursor:pointer;
+    background:transparent;cursor:pointer;white-space:nowrap;flex:none;
     transition:background .22s ease,color .22s ease,transform .18s ease;
   }
   .pill:hover{background:rgba(255,255,255,.07);color:#fff}
@@ -132,6 +133,11 @@
     .pill{padding:9px 12px;font-size:11.5px}
     .hint{bottom:calc(90px + env(safe-area-inset-bottom))}
   }
+  @media (max-width:410px){
+    .dock{gap:5px;padding:5px}
+    .pill{padding:8px 10px;font-size:11px;letter-spacing:.05em}
+    .pill svg{width:14px;height:14px}
+  }
   @media (max-height:430px){
     .hero{padding-top:10px}
     .hero p{display:none}
@@ -141,6 +147,48 @@
     .hero,.dock{animation:none}
     .pill .dot{animation:none}
   }
+
+  /* ---------- 摄像头手势预览 ---------- */
+  .cam{
+    position:fixed;z-index:5;
+    right:calc(16px + env(safe-area-inset-right));
+    top:calc(16px + env(safe-area-inset-top));
+    width:150px;aspect-ratio:4/3;border-radius:12px;overflow:hidden;
+    border:1px solid var(--line);background:#0a1116;
+    box-shadow:0 12px 32px rgba(0,0,0,.55);
+    opacity:0;transform:translateY(-6px) scale(.98);pointer-events:none;
+    transition:opacity .35s ease,transform .35s ease;
+  }
+  .cam.on{opacity:.94;transform:none}
+  .cam video{
+    width:100%;height:100%;object-fit:cover;display:block;
+    transform:scaleX(-1);filter:saturate(.92) contrast(1.04) brightness(1.04);
+  }
+  .cam-ring{
+    position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;
+    border:2px solid rgba(243,208,138,.92);
+    box-shadow:0 0 14px rgba(243,208,138,.65);
+    opacity:0;transition:opacity .18s ease;pointer-events:none;
+  }
+  .cam-tag{
+    position:absolute;left:0;right:0;bottom:0;padding:5px 8px 4px;
+    font:11px/1.4 var(--ui);letter-spacing:.06em;color:rgba(226,238,243,.85);
+    background:linear-gradient(to top,rgba(6,12,15,.82),rgba(6,12,15,0));
+  }
+  .toast{
+    position:fixed;z-index:6;left:50%;top:calc(72px + env(safe-area-inset-top));
+    transform:translate(-50%,-6px);
+    max-width:min(86vw,420px);padding:9px 16px;border-radius:999px;
+    font:12px/1.5 var(--ui);letter-spacing:.04em;color:#ffe9c2;text-align:center;
+    background:rgba(18,24,26,.88);border:1px solid rgba(243,208,138,.26);
+    box-shadow:0 12px 28px rgba(0,0,0,.45);
+    opacity:0;pointer-events:none;transition:opacity .3s ease,transform .3s ease;
+  }
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  @media (max-width:520px){
+    .cam{width:108px;right:auto;left:12px;top:auto;bottom:calc(88px + env(safe-area-inset-bottom))}
+  }
+
   #debug{
     position:fixed;left:8px;bottom:8px;z-index:9;max-width:92vw;
     font:12px/1.5 ui-monospace,Consolas,monospace;color:#ff9a9a;
@@ -160,7 +208,7 @@
   <p>圣诞快乐 · 2026<span class="ver">v17.6</span></p>
 </header>
 
-<div class="hint" id="hint">拖动旋转 · 滚轮缩放 · 点击撒雪</div>
+<div class="hint" id="hint">拖动旋转 · 滚轮缩放 · 点击撒雪 · 手势开摄像头</div>
 
 <div class="dock" role="toolbar" aria-label="场景控制">
   <button class="pill" id="btnMusic" aria-pressed="false" title="开关音乐（空格）">
@@ -176,6 +224,15 @@
     </svg>
     <span>飘雪</span><i class="dot"></i>
   </button>
+  <button class="pill" id="btnGesture" aria-pressed="false" title="摄像头手势（G）：手左右移动转树、上下抬手俯仰、推近放大、张手撒雪">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M8.6 12.4V6.2a1.5 1.5 0 013 0v5.2"/>
+      <path d="M11.6 11.4V4.6a1.5 1.5 0 013 0v6.8"/>
+      <path d="M14.6 11.4V6.4a1.5 1.5 0 013 0v5"/>
+      <path d="M17.6 11.4a1.5 1.5 0 013 0v5.2c0 3.4-2.4 5.4-5.8 5.4-4.3 0-7.4-3.2-7.4-8.2v-3a1.5 1.5 0 013 0v2.6"/>
+    </svg>
+    <span>手势</span><i class="dot"></i>
+  </button>
   <button class="pill" id="btnFull" aria-pressed="false" title="全屏（F）">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>
@@ -185,6 +242,13 @@
 </div>
 
 <div id="debug"></div>
+
+<div class="cam" id="camWrap" aria-hidden="true">
+  <video id="camFeed" playsinline muted autoplay></video>
+  <div class="cam-ring" id="camRing"></div>
+  <div class="cam-tag" id="camTag">手势 · 未开启</div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (() => {
@@ -894,7 +958,7 @@
     time += dt;
 
     rotVel *= 0.955;
-    rotY += (rotVel + (REDUCED ? 0.02 : 0.08)) * dt;
+    rotY += (rotVel + gestureVel + (REDUCED ? 0.02 : 0.08)) * dt;
     tilt += (tiltTarget - tilt) * Math.min(1, dt * 4.5);
 
     render(dt);
@@ -974,6 +1038,254 @@
   }, { passive: true });
   canvas.addEventListener('touchend', () => { pinch = 0; }, { passive: true });
 
+  /* ---------- 摄像头手势 ---------- */
+  // 手左右移动 → 旋转；手上下移动 → 俯仰；手推近/拉远 → 缩放；快速张开手掌 → 撒雪
+  const camWrap = document.getElementById('camWrap');
+  const camFeed = document.getElementById('camFeed');
+  const camRing = document.getElementById('camRing');
+  const camTag  = document.getElementById('camTag');
+  const toastEl = document.getElementById('toast');
+  const btnGestureEl = document.getElementById('btnGesture');
+
+  let gestureVel = 0;              // 由手势驱动的额外角速度，叠加进渲染循环
+
+  const G = {
+    on: false, ready: false, timer: 0, stream: null,
+    fw: 192, fh: 144,
+    canvas: document.createElement('canvas'),
+    ctx2d: null,
+    has: false, prevHas: false, lostSince: 0,
+    cx: 0.5, cy: 0.5, size: 0.22, prevSize: 0.22,
+    base: null, baseDist: 4.2, baseSize: 0.22, stable: 0,
+    lastBurst: 0,
+    fake: /fakehand/.test(location.search)
+  };
+  G.canvas.width = G.fw; G.canvas.height = G.fh;
+  G.ctx2d = G.canvas.getContext('2d', { willReadFrequently: true });
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('on');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toastEl.classList.remove('on'), 2800);
+  }
+  function setCamTag(t) { if (camTag.textContent !== t) camTag.textContent = t; }
+
+  // 简单 YCbCr + RGB 双条件肤色判定
+  function isSkin(r, g, b) {
+    const y  = 0.299 * r + 0.587 * g + 0.114 * b;
+    const cb = -0.169 * r - 0.331 * g + 0.5 * b + 128;
+    const cr = 0.5 * r - 0.419 * g - 0.081 * b + 128;
+    return y > 52 && cb > 74 && cb < 133 && cr > 130 && cr < 180 &&
+           r > 58 && g > 28 && b > 12 && r > g && r > b;
+  }
+
+  // 手势演示用的合成画面（?fakehand），没有摄像头也能验证识别链路
+  function fakeHandStream() {
+    const c = document.createElement('canvas');
+    c.width = 320; c.height = 240;
+    const c2 = c.getContext('2d');
+    const t0 = performance.now();
+    (function draw() {
+      const t = (performance.now() - t0) / 1000;
+      c2.fillStyle = '#0d1418';
+      c2.fillRect(0, 0, 320, 240);
+      const x = 160 + Math.sin(t * 1.05) * 92;
+      const pulse = Math.sin(t * 2.6) > 0.86 ? 26 : 0;
+      const r = 40 + Math.sin(t * 1.7) * 8 + pulse;
+      c2.fillStyle = '#e9bfa6';
+      c2.beginPath();
+      c2.ellipse(x, 138, r * 0.82, r, 0, 0, TAU);
+      c2.fill();
+      requestAnimationFrame(draw);
+    })();
+    return c.captureStream(20);
+  }
+
+  async function startGesture() {
+    setCamTag('正在启动摄像头…');
+    try {
+      let stream;
+      if (G.fake) {
+        stream = fakeHandStream();
+      } else {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new DOMException('unsupported', 'NotSupportedError');
+        }
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 320 }, height: { ideal: 240 }, facingMode: 'user' },
+          audio: false
+        });
+      }
+      G.stream = stream;
+      camFeed.srcObject = stream;
+      const p = camFeed.play();
+      if (p && p.catch) p.catch(() => {});
+      G.on = true; G.ready = true;
+      G.base = null; G.stable = 0; G.has = false; G.prevHas = false; G.lostSince = 0;
+      camWrap.classList.add('on');
+      camWrap.setAttribute('aria-hidden', 'false');
+      btnGestureEl.setAttribute('aria-pressed', 'true');
+      btnGestureEl.querySelector('span').textContent = '手势 · 开';
+      setCamTag('把手放进画面');
+      toast('手势已开启：手左右移动转树，上下抬手俯仰，推近放大，张开手掌撒雪');
+      tickGesture();
+    } catch (err) {
+      G.on = false; G.ready = false;
+      btnGestureEl.setAttribute('aria-pressed', 'false');
+      btnGestureEl.querySelector('span').textContent = '手势';
+      const name = (err && err.name) || 'unknown';
+      let m = '摄像头启动失败：' + name;
+      if (name === 'NotAllowedError') m = '摄像头权限被拒绝，请在地址栏允许摄像头后重试';
+      else if (name === 'NotFoundError' || name === 'OverconstrainedError') m = '没有检测到可用的摄像头';
+      else if (name === 'NotSupportedError') m = '当前浏览器不支持摄像头调用';
+      else if (!window.isSecureContext) m = '摄像头需要 https 或 localhost 环境才能调用';
+      toast(m);
+      setCamTag('手势 · 未开启');
+    }
+  }
+
+  function stopGesture() {
+    G.on = false; G.ready = false; G.has = false; G.prevHas = false; G.base = null;
+    clearTimeout(G.timer); G.timer = 0;
+    gestureVel = 0;
+    if (G.stream) {
+      G.stream.getTracks().forEach(t => t.stop());
+      G.stream = null;
+    }
+    camFeed.srcObject = null;
+    camWrap.classList.remove('on');
+    camWrap.setAttribute('aria-hidden', 'true');
+    camRing.style.opacity = '0';
+    btnGestureEl.setAttribute('aria-pressed', 'false');
+    btnGestureEl.querySelector('span').textContent = '手势';
+    setCamTag('手势 · 未开启');
+  }
+
+  function toggleGesture() {
+    if (G.on) stopGesture();
+    else startGesture();
+  }
+
+  function tickGesture() {
+    if (!G.on) return;
+    G.timer = setTimeout(tickGesture, 55);   // 约 18fps，够用且省电
+    if (camFeed.readyState < 2) return;
+    analyzeFrame();
+  }
+
+  function analyzeFrame() {
+    const w = G.fw, h = G.fh, c = G.ctx2d;
+    c.save();
+    c.translate(w, 0); c.scale(-1, 1);       // 镜像，手往右移动 → 画面右侧
+    c.drawImage(camFeed, 0, 0, w, h);
+    c.restore();
+    let d;
+    try { d = c.getImageData(0, 0, w, h).data; } catch (_) { return; }
+
+    let cnt = 0, sx = 0, sy = 0;
+    let minX = w, maxX = 0, minY = h, maxY = 0;
+    const step = 2;
+    for (let y = 0; y < h; y += step) {
+      for (let x = 0; x < w; x += step) {
+        const i = (y * w + x) * 4;
+        if (isSkin(d[i], d[i + 1], d[i + 2])) {
+          cnt++; sx += x; sy += y;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    const sampled = (w / step) * (h / step);
+    const area = cnt / sampled;
+    G.prevHas = G.has;
+
+    // 已锁定时用较低阈值，避免手稍微缩小就反复丢失
+    const minArea = G.prevHas ? 0.026 : 0.034;
+    if (area < minArea || maxX - minX < 10 || maxY - minY < 10) { onHandLost(); return; }
+
+    G.has = true; G.lostSince = 0;
+    const ncx = (sx / cnt) / w;
+    const ncy = (sy / cnt) / h;
+    const bw = (maxX - minX) / w, bh = (maxY - minY) / h;
+    // 几乎铺满画面的大片肤色块（墙面、桌面）不算手
+    if (bw > 0.78 && bh > 0.78) { G.has = false; onHandLost(); return; }
+    const nsize = Math.sqrt(Math.max(0.0004, bw * bh));
+
+    G.cx = G.cx * 0.7 + ncx * 0.3;
+    G.cy = G.cy * 0.7 + ncy * 0.3;
+    G.prevSize = G.size;
+    G.size = G.size * 0.65 + nsize * 0.35;
+
+    camRing.style.left = (G.cx * 100).toFixed(1) + '%';
+    camRing.style.top  = (G.cy * 100).toFixed(1) + '%';
+    camRing.style.opacity = '1';
+
+    if (!G.base) {
+      G.stable++;
+      if (G.stable > 3) {
+        G.base = { x: G.cx, y: G.cy };
+        G.baseSize = Math.max(0.05, G.size);
+        G.baseDist = camDist;
+        setCamTag('手势已就绪');
+      }
+      return;
+    }
+
+    applyGesture();
+  }
+
+  function applyGesture() {
+    // 横向：以基准位置为零点，左右偏移驱动角速度
+    const dx = G.cx - G.base.x;
+    const dead = 0.035;
+    let target = 0;
+    if (Math.abs(dx) > dead) target = clamp((dx - Math.sign(dx) * dead) * 5.2, -2.2, 2.2);
+    gestureVel += (target - gestureVel) * 0.5;
+
+    // 纵向：抬手 / 落手改变俯仰
+    tiltTarget = clamp((0.5 - G.cy) * 0.85 - 0.05, -0.34, 0.26);
+
+    // 远近：手掌面积变大＝靠近＝放大（带 10% 死区，避免抖动）
+    const ratio = G.baseSize / Math.max(0.03, G.size);
+    if (Math.abs(ratio - 1) > 0.10) {
+      const wanted = clamp(G.baseDist * Math.pow(ratio, 0.3), 2.7, 7.4);
+      camDist += (wanted - camDist) * 0.12;
+      fitFocal();
+    }
+
+    // 张开手掌：面积短时间快速变大 → 撒雪
+    const grow = G.size / Math.max(0.02, G.prevSize);
+    const now = performance.now();
+    if (G.prevHas && grow > 1.12 && G.size > G.baseSize * 1.08 && now - G.lastBurst > 900) {
+      G.lastBurst = now;
+      spawnBurst(CX + rand(-W * 0.18, W * 0.18), H * 0.40);
+      spawnBurst(CX + rand(-W * 0.12, W * 0.12), H * 0.30);
+      setCamTag('张手 · 撒雪');
+      clearTimeout(G.tagTimer);
+      G.tagTimer = setTimeout(() => {
+        if (G.on && G.has && G.base) setCamTag('手势已就绪');
+      }, 800);
+    } else if (camTag.textContent !== '手势已就绪') {
+      setCamTag('手势已就绪');
+    }
+  }
+
+  function onHandLost() {
+    G.has = false;
+    gestureVel *= 0.55;
+    camRing.style.opacity = '0';
+    const now = performance.now();
+    if (!G.lostSince) G.lostSince = now;
+    if (now - G.lostSince > 700) {
+      G.base = null; G.stable = 0;
+      setCamTag('把手放进画面');
+    }
+  }
+
   /* ---------- UI ---------- */
   const btnMusic = document.getElementById('btnMusic');
   const btnSnow = document.getElementById('btnSnow');
@@ -1007,6 +1319,7 @@
   btnMusic.addEventListener('click', toggleMusic);
   btnSnow.addEventListener('click', toggleSnow);
   btnFull.addEventListener('click', toggleFull);
+  btnGestureEl.addEventListener('click', toggleGesture);
   document.addEventListener('fullscreenchange', () => {
     btnFull.setAttribute('aria-pressed', String(!!document.fullscreenElement));
   });
@@ -1017,6 +1330,7 @@
     if (k === ' ' || k === 'm') { e.preventDefault(); toggleMusic(); }
     else if (k === 's') toggleSnow();
     else if (k === 'f') toggleFull();
+    else if (k === 'g') toggleGesture();
     else if (k === 'r') { rotY = 0.55; rotVel = 0; camDist = 4.2; tiltTarget = -0.05; fitFocal(); }
   });
 
@@ -1029,6 +1343,7 @@
     if (document.hidden) {
       running = false;
       cancelAnimationFrame(raf);
+      if (G.on) stopGesture();   // 切走页面时关闭摄像头
       if (AudioBox.on) {
         AudioBox.stop();
         btnMusic.setAttribute('aria-pressed', 'false');
@@ -1045,6 +1360,16 @@
   resize();
   canvas.classList.add('ready');
   raf = requestAnimationFrame(loop);
+
+  // 调试用（地址栏带 ?debug 才生效）
+  if (location.search.includes('debug')) {
+    window.__tree = () => ({
+      rotY: +rotY.toFixed(3), rotVel: +rotVel.toFixed(3),
+      gestureVel: +gestureVel.toFixed(3), camDist: +camDist.toFixed(3),
+      tilt: +tiltTarget.toFixed(3), tracking: G.has, size: +G.size.toFixed(3),
+      base: G.base ? { x: +G.base.x.toFixed(3), y: +G.base.y.toFixed(3) } : null
+    });
+  }
 })();
 </script>
 </body>
